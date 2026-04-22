@@ -1,4 +1,3 @@
-// src/config/supabase.js - VERSIÓN COMPLETAMENTE CORREGIDA
 import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
