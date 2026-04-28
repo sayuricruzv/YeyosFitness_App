@@ -1,4 +1,3 @@
-// src/screens/auth/RegisterScreen.js - VERSIÓN COMPLETA CORREGIDA
 import React, { useState } from 'react';
 import {
   View,
@@ -128,7 +127,7 @@ const RegisterScreen = ({ navigation }) => {
   const handleRegister = async () => {
     setLoading(true);
     try {
-      console.log('📤 Iniciando registro REAL...');
+      console.log('Iniciando registro REAL...');
       
       // Validación final
       if (!validateStep1() || !validateStep2()) {
@@ -146,15 +145,15 @@ const RegisterScreen = ({ navigation }) => {
         phone: formData.phone.replace(/\D/g, ''), // Solo números
       };
 
-      console.log('📤 Enviando datos REALES a Supabase...');
+      console.log('Enviando datos REALES a Supabase...');
       
       const result = await signUpClient(userData);
       
       if (result.success) {
-        console.log('✅ Registro REAL exitoso');
+        console.log('Registro REAL exitoso');
         
         Alert.alert(
-          '🎉 ¡Registro Exitoso!',
+          '¡Registro Exitoso!',
           '¡Bienvenido a Yeyos Fitness! Por favor verifica tu email.',
           [
             {
@@ -172,7 +171,7 @@ const RegisterScreen = ({ navigation }) => {
       }
       
     } catch (error) {
-      console.error('❌ Error REAL en registro:', error);
+      console.error('Error REAL en registro:', error);
       
       let errorMessage = 'Error al crear la cuenta. ';
       

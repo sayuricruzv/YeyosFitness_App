@@ -4,439 +4,311 @@ import {
   Text,
   StyleSheet,
   ScrollView,
-  Image,
   TouchableOpacity,
+  Image,
+  TextInput,
+  Alert,
+  ActivityIndicator,
   RefreshControl,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Video } from 'expo-av';
-import CustomButton from '../../components/CustomButton';
+import { getPosts, toggleLike, addComment, getComments, getUserLike } from '../../services/supabase/social';
+import { useAuth } from '../../contexts/AuthContext';
 import { colors } from '../../constants/colors';
 
 const SocialWall = () => {
+  const { user } = useAuth();
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [posts, setPosts] = useState([
-    {
-      id: 1,
-      type: 'video',
-      content: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-      description: '¡Entrenamiento de piernas intenso hoy! 💪',
-      author: 'Coach Carlos',
-      authorAvatar: 'https://via.placeholder.com/50',
-      timestamp: '2024-01-15T10:30:00',
-      likes: 24,
-      userLiked: false,
-      views: 156,
-    },
-    {
-      id: 2,
-      type: 'image',
-      content: 'https://via.placeholder.com/400x300',
-      description: 'Momento épico en la clase de Zumba 🕺💃',
-      author: 'Coach Ana',
-      authorAvatar: 'https://via.placeholder.com/50',
-      timestamp: '2024-01-14T18:45:00',
-      likes: 42,
-      userLiked: true,
-      views: 89,
-    },
-    {
-      id: 3,
-      type: 'motivation',
-      content: 'quote',
-      description: 'El único mal entrenamiento es el que no se hace. ¡Sigue adelante! 🔥',
-      author: 'Yeyos Fitness',
-      authorAvatar: 'https://via.placeholder.com/50',
-      timestamp: '2024-01-13T08:00:00',
-      likes: 18,
-      userLiked: false,
-      views: 120,
-    },
-    {
-      id: 4,
-      type: 'video',
-      content: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
-      description: 'Técnicas correctas para levantamiento de pesas 🏋️‍♂️',
-      author: 'Coach Miguel',
-      authorAvatar: 'https://via.placeholder.com/50',
-      timestamp: '2024-01-12T16:20:00',
-      likes: 31,
-      userLiked: false,
-      views: 210,
-    },
-  ]);
+  const [commentText, setCommentText] = useState('');
+  const [commentingPostId, setCommentingPostId] = useState(null);
+  const [commentsMap, setCommentsMap] = useState({});
+  const [showCommentsMap, setShowCommentsMap] = useState({});
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    // Simular carga de nuevos posts
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 1500);
-  };
+  useEffect(() => {
+    loadPosts();
+  }, []);
 
-  const handleLike = (postId) => {
-    setPosts(posts.map(post => {
-      if (post.id === postId) {
-        return {
-          ...post,
-          likes: post.userLiked ? post.likes - 1 : post.likes + 1,
-          userLiked: !post.userLiked
-        };
+  const loadPosts = async () => {
+    try {
+      setLoading(true);
+      const result = await getPosts();
+      
+      if (result.success) {
+        // Obtener likes del usuario para cada post
+        const postsWithUserLike = await Promise.all(
+          result.data.map(async (post) => {
+            const likeResult = await getUserLike(post.id, user.id);
+            return { ...post, userLiked: likeResult.liked };
+          })
+        );
+        setPosts(postsWithUserLike);
       }
-      return post;
-    }));
+    } catch (error) {
+      console.error('Error loading posts:', error);
+      Alert.alert('Error', 'No se pudieron cargar las publicaciones');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const formatTimeAgo = (timestamp) => {
-    const date = new Date(timestamp);
+  const loadComments = async (postId) => {
+    if (commentsMap[postId]) return;
+    
+    const result = await getComments(postId);
+    if (result.success) {
+      setCommentsMap(prev => ({ ...prev, [postId]: result.data }));
+    }
+  };
+
+  const handleLike = async (post) => {
+    const result = await toggleLike(post.id, user.id);
+    if (result.success) {
+      setPosts(prev => prev.map(p =>
+        p.id === post.id
+          ? { ...p, likes_count: result.liked ? (p.likes_count || 0) + 1 : (p.likes_count || 1) - 1, userLiked: result.liked }
+          : p
+      ));
+    }
+  };
+
+  const handleAddComment = async (postId) => {
+    if (!commentText.trim()) return;
+    
+    const result = await addComment(postId, user.id, commentText);
+    if (result.success) {
+      setCommentText('');
+      setCommentingPostId(null);
+      // Recargar comentarios
+      const commentsResult = await getComments(postId);
+      if (commentsResult.success) {
+        setCommentsMap(prev => ({ ...prev, [postId]: commentsResult.data }));
+        setPosts(prev => prev.map(p =>
+          p.id === postId ? { ...p, comments_count: (p.comments_count || 0) + 1 } : p
+        ));
+      }
+    }
+  };
+
+  const toggleComments = (postId) => {
+    if (showCommentsMap[postId]) {
+      setShowCommentsMap(prev => ({ ...prev, [postId]: false }));
+    } else {
+      setShowCommentsMap(prev => ({ ...prev, [postId]: true }));
+      loadComments(postId);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadPosts();
+    setRefreshing(false);
+  };
+
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
     const now = new Date();
-    const diffMs = now - date;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
+    const diff = now - date;
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
 
-    if (diffMins < 60) return `Hace ${diffMins} min`;
-    if (diffHours < 24) return `Hace ${diffHours} h`;
-    if (diffDays < 7) return `Hace ${diffDays} días`;
-    return date.toLocaleDateString('es-ES');
+    if (minutes < 1) return 'Ahora mismo';
+    if (minutes < 60) return `Hace ${minutes} min`;
+    if (hours < 24) return `Hace ${hours} h`;
+    if (days < 7) return `Hace ${days} días`;
+    return date.toLocaleDateString();
   };
+
+  if (loading) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={styles.loadingText}>Cargando comunidad...</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Comunidad Yeyos</Text>
-          <Text style={styles.subtitle}>¡Conéctate con la comunidad!</Text>
-        </View>
-        <View style={styles.statsContainer}>
-          <View style={styles.statItem}>
-            <Ionicons name="people" size={20} color={colors.primary} />
-            <Text style={styles.statText}>248 miembros</Text>
-          </View>
-        </View>
-      </View>
+      <LinearGradient colors={[colors.primary, colors.secondary]} style={styles.header}>
+        <Text style={styles.headerTitle}>Comunidad Yeyos</Text>
+        <Text style={styles.headerSubtitle}>¡Conéctate con la comunidad!</Text>
+      </LinearGradient>
 
-      {/* Feed de posts */}
       <ScrollView
-        style={styles.feed}
-        showsVerticalScrollIndicator={false}
+        style={styles.content}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* Banner motivacional */}
-        <View style={styles.banner}>
-          <Ionicons name="megaphone" size={30} color={colors.white} />
-          <Text style={styles.bannerTitle}>¡Comparte tu progreso!</Text>
-          <Text style={styles.bannerText}>
-            Los coaches publican contenido motivacional y tips de entrenamiento
-          </Text>
-        </View>
-
-        {/* Lista de posts */}
-        {posts.map((post) => (
-          <View key={post.id} style={styles.postCard}>
-            {/* Header del post */}
-            <View style={styles.postHeader}>
-              <Image
-                source={{ uri: post.authorAvatar }}
-                style={styles.authorAvatar}
-              />
-              <View style={styles.postHeaderInfo}>
-                <Text style={styles.authorName}>{post.author}</Text>
-                <Text style={styles.postTime}>{formatTimeAgo(post.timestamp)}</Text>
+        {posts.length === 0 ? (
+          <View style={styles.emptyContainer}>
+            <Ionicons name="images-outline" size={60} color={colors.lightGray} />
+            <Text style={styles.emptyText}>No hay publicaciones aún</Text>
+            <Text style={styles.emptySubtext}>¡Vuelve más tarde!</Text>
+          </View>
+        ) : (
+          posts.map(post => (
+            <View key={post.id} style={styles.postCard}>
+              {/* Header del post */}
+              <View style={styles.postHeader}>
+                <View style={styles.authorAvatar}>
+                  <Text style={styles.avatarText}>
+                    {post.profiles?.full_name?.charAt(0)?.toUpperCase() || 'Y'}
+                  </Text>
+                </View>
+                <View style={styles.postHeaderInfo}>
+                  <Text style={styles.authorName}>
+                    {post.profiles?.full_name || 'Yeyos Fitness'}
+                  </Text>
+                  <Text style={styles.postTime}>{formatDate(post.created_at)}</Text>
+                </View>
               </View>
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.darkGray} />
-            </View>
 
-            {/* Contenido del post */}
-            <View style={styles.postContent}>
-              {post.type === 'video' && (
+              {/* Contenido */}
+              {post.content && (
+                <Text style={styles.postContent}>{post.content}</Text>
+              )}
+
+              {/* Multimedia */}
+              {post.media_url && post.media_type === 'image' && (
+                <Image source={{ uri: post.media_url }} style={styles.mediaImage} resizeMode="cover" />
+              )}
+
+              {post.media_url && post.media_type === 'video' && (
                 <Video
-                  source={{ uri: post.content }}
-                  style={styles.video}
+                  source={{ uri: post.media_url }}
+                  style={styles.mediaVideo}
                   useNativeControls
                   resizeMode="cover"
-                  isLooping={false}
                 />
               )}
 
-              {post.type === 'image' && (
-                <Image
-                  source={{ uri: post.content }}
-                  style={styles.image}
-                  resizeMode="cover"
-                />
-              )}
+              {/* Stats */}
+              <View style={styles.postStats}>
+                <TouchableOpacity style={styles.statButton} onPress={() => handleLike(post)}>
+                  <Ionicons
+                    name={post.userLiked ? 'heart' : 'heart-outline'}
+                    size={20}
+                    color={post.userLiked ? colors.error : colors.darkGray}
+                  />
+                  <Text style={styles.statText}>{post.likes_count || 0}</Text>
+                </TouchableOpacity>
 
-              {post.type === 'motivation' && (
-                <View style={styles.quoteContainer}>
-                  <Ionicons name="quote" size={40} color={colors.primary + '30'} />
-                  <Text style={styles.quoteText}>{post.description}</Text>
+                <TouchableOpacity style={styles.statButton} onPress={() => toggleComments(post.id)}>
+                  <Ionicons name="chatbubble-outline" size={20} color={colors.darkGray} />
+                  <Text style={styles.statText}>{post.comments_count || 0}</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.statButton}>
+                  <Ionicons name="share-social-outline" size={20} color={colors.darkGray} />
+                  <Text style={styles.statText}>Compartir</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Comentarios */}
+              {showCommentsMap[post.id] && (
+                <View style={styles.commentsSection}>
+                  {commentsMap[post.id]?.length === 0 ? (
+                    <Text style={styles.noCommentsText}>No hay comentarios aún. ¡Sé el primero!</Text>
+                  ) : (
+                    commentsMap[post.id]?.map(comment => (
+                      <View key={comment.id} style={styles.commentItem}>
+                        <View style={styles.commentAvatar}>
+                          <Text style={styles.commentAvatarText}>
+                            {comment.profiles?.full_name?.charAt(0)?.toUpperCase() || 'U'}
+                          </Text>
+                        </View>
+                        <View style={styles.commentContent}>
+                          <Text style={styles.commentAuthor}>
+                            {comment.profiles?.full_name || 'Usuario'}
+                          </Text>
+                          <Text style={styles.commentText}>{comment.comment}</Text>
+                          <Text style={styles.commentTime}>{formatDate(comment.created_at)}</Text>
+                        </View>
+                      </View>
+                    ))
+                  )}
                 </View>
               )}
 
-              {post.type !== 'motivation' && (
-                <Text style={styles.postDescription}>{post.description}</Text>
+              {/* Input para comentar */}
+              {commentingPostId === post.id && (
+                <View style={styles.commentInputContainer}>
+                  <TextInput
+                    style={styles.commentInput}
+                    placeholder="Escribe un comentario..."
+                    value={commentText}
+                    onChangeText={setCommentText}
+                    multiline
+                  />
+                  <TouchableOpacity onPress={() => handleAddComment(post.id)}>
+                    <Ionicons name="send" size={24} color={colors.primary} />
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {commentingPostId !== post.id && (
+                <TouchableOpacity
+                  style={styles.addCommentButton}
+                  onPress={() => setCommentingPostId(post.id)}
+                >
+                  <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
+                  <Text style={styles.addCommentText}>Agregar comentario</Text>
+                </TouchableOpacity>
               )}
             </View>
-
-            {/* Stats del post */}
-            <View style={styles.postStats}>
-              <View style={styles.statRow}>
-                <Ionicons name="eye" size={16} color={colors.darkGray} />
-                <Text style={styles.statTextSmall}>{post.views} vistas</Text>
-              </View>
-            </View>
-
-            {/* Acciones del post */}
-            <View style={styles.postActions}>
-              <TouchableOpacity
-                style={styles.actionButton}
-                onPress={() => handleLike(post.id)}
-              >
-                <Ionicons
-                  name={post.userLiked ? 'heart' : 'heart-outline'}
-                  size={24}
-                  color={post.userLiked ? colors.error : colors.darkGray}
-                />
-                <Text style={styles.actionText}>{post.likes}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.actionButton}>
-                <Ionicons name="chatbubble-outline" size={22} color={colors.darkGray} />
-                <Text style={styles.actionText}>Comentar</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity style={styles.actionButton}>
-                <Ionicons name="share-social-outline" size={22} color={colors.darkGray} />
-                <Text style={styles.actionText}>Compartir</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ))}
-
-        {/* Mensaje al final */}
-        <View style={styles.endMessage}>
-          <Ionicons name="checkmark-done-circle" size={40} color={colors.lightGray} />
-          <Text style={styles.endMessageText}>¡Has visto todo por hoy!</Text>
-          <Text style={styles.endMessageSubtext}>Vuelve mañana para más contenido</Text>
-        </View>
+          ))
+        )}
 
         <View style={{ height: 80 }} />
       </ScrollView>
-
-      {/* Reglas de la comunidad */}
-      <View style={styles.communityRules}>
-        <Text style={styles.rulesTitle}>Reglas de la comunidad:</Text>
-        <Text style={styles.rulesText}>
-          • Respeto mutuo • Sin spam • Contenido positivo • Sin contenido inapropiado
-        </Text>
-      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    backgroundColor: colors.primary,
-    padding: 20,
-    paddingTop: 40,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: colors.white,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: colors.white,
-    opacity: 0.9,
-    marginTop: 5,
-  },
-  statsContainer: {
-    alignItems: 'flex-end',
-  },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 15,
-  },
-  statText: {
-    color: colors.white,
-    fontSize: 12,
-    marginLeft: 5,
-  },
-  feed: {
-    flex: 1,
-    padding: 15,
-  },
-  banner: {
-    backgroundColor: colors.secondary,
-    borderRadius: 15,
-    padding: 20,
-    marginBottom: 20,
-    alignItems: 'center',
-  },
-  bannerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: colors.white,
-    marginTop: 10,
-    marginBottom: 5,
-  },
-  bannerText: {
-    fontSize: 14,
-    color: colors.white,
-    opacity: 0.9,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  postCard: {
-    backgroundColor: colors.white,
-    borderRadius: 15,
-    marginBottom: 20,
-    overflow: 'hidden',
-    elevation: 3,
-  },
-  postHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.lightGray,
-  },
-  authorAvatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-  },
-  postHeaderInfo: {
-    flex: 1,
-    marginLeft: 10,
-  },
-  authorName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.dark,
-  },
-  postTime: {
-    fontSize: 12,
-    color: colors.darkGray,
-    marginTop: 2,
-  },
-  postContent: {
-    padding: 15,
-  },
-  video: {
-    width: '100%',
-    height: 200,
-    borderRadius: 10,
-    marginBottom: 10,
-  },
-  image: {
-    width: '100%',
-    height: 200,
-    borderRadius: 10,
-    marginBottom: 10,
-  },
-  quoteContainer: {
-    backgroundColor: colors.primary + '10',
-    borderRadius: 10,
-    padding: 20,
-    alignItems: 'center',
-  },
-  quoteText: {
-    fontSize: 16,
-    fontStyle: 'italic',
-    color: colors.dark,
-    textAlign: 'center',
-    lineHeight: 22,
-    marginTop: 10,
-  },
-  postDescription: {
-    fontSize: 14,
-    color: colors.dark,
-    lineHeight: 20,
-  },
-  postStats: {
-    paddingHorizontal: 15,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.lightGray,
-  },
-  statRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statTextSmall: {
-    fontSize: 12,
-    color: colors.darkGray,
-    marginLeft: 5,
-  },
-  postActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.lightGray,
-  },
-  actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-  },
-  actionText: {
-    marginLeft: 8,
-    color: colors.darkGray,
-    fontSize: 14,
-  },
-  endMessage: {
-    alignItems: 'center',
-    padding: 40,
-  },
-  endMessageText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.darkGray,
-    marginTop: 10,
-  },
-  endMessageSubtext: {
-    fontSize: 14,
-    color: colors.darkGray,
-    marginTop: 5,
-  },
-  communityRules: {
-    backgroundColor: colors.lightGray + '50',
-    padding: 15,
-    borderTopWidth: 1,
-    borderTopColor: colors.lightGray,
-  },
-  rulesTitle: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: colors.darkGray,
-    marginBottom: 5,
-  },
-  rulesText: {
-    fontSize: 11,
-    color: colors.darkGray,
-    lineHeight: 14,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { marginTop: 10, color: colors.darkGray },
+  header: { padding: 20, paddingTop: 50, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
+  headerTitle: { fontSize: 24, fontWeight: 'bold', color: colors.white },
+  headerSubtitle: { fontSize: 14, color: colors.white, opacity: 0.9, marginTop: 5 },
+  content: { flex: 1, padding: 15 },
+  emptyContainer: { alignItems: 'center', padding: 50 },
+  emptyText: { fontSize: 18, fontWeight: 'bold', color: colors.darkGray, marginTop: 20 },
+  emptySubtext: { fontSize: 14, color: colors.darkGray, marginTop: 8 },
+  postCard: { backgroundColor: colors.white, borderRadius: 15, marginBottom: 15, overflow: 'hidden', elevation: 2 },
+  postHeader: { flexDirection: 'row', alignItems: 'center', padding: 15, borderBottomWidth: 1, borderBottomColor: colors.lightGray },
+  authorAvatar: { width: 45, height: 45, borderRadius: 22.5, backgroundColor: colors.primary, justifyContent: 'center', alignItems: 'center' },
+  avatarText: { fontSize: 18, fontWeight: 'bold', color: colors.white },
+  postHeaderInfo: { marginLeft: 12, flex: 1 },
+  authorName: { fontSize: 16, fontWeight: 'bold', color: colors.dark },
+  postTime: { fontSize: 12, color: colors.darkGray, marginTop: 2 },
+  postContent: { fontSize: 14, color: colors.darkGray, paddingHorizontal: 15, paddingTop: 8, lineHeight: 20 },
+  mediaImage: { width: '100%', height: 200, marginTop: 10 },
+  mediaVideo: { width: '100%', height: 200, marginTop: 10 },
+  postStats: { flexDirection: 'row', paddingHorizontal: 15, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.lightGray },
+  statButton: { flexDirection: 'row', alignItems: 'center', marginRight: 20 },
+  statText: { marginLeft: 5, fontSize: 14, color: colors.darkGray },
+  commentsSection: { paddingHorizontal: 15, paddingBottom: 10, backgroundColor: colors.background },
+  commentItem: { flexDirection: 'row', marginBottom: 12, alignItems: 'flex-start' },
+  commentAvatar: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.secondary, justifyContent: 'center', alignItems: 'center', marginRight: 10 },
+  commentAvatarText: { fontSize: 12, fontWeight: 'bold', color: colors.white },
+  commentContent: { flex: 1, backgroundColor: colors.white, borderRadius: 12, padding: 10 },
+  commentAuthor: { fontSize: 12, fontWeight: 'bold', color: colors.dark, marginBottom: 2 },
+  commentText: { fontSize: 13, color: colors.darkGray },
+  commentTime: { fontSize: 10, color: colors.lightGray, marginTop: 4 },
+  noCommentsText: { textAlign: 'center', color: colors.darkGray, padding: 20 },
+  commentInputContainer: { flexDirection: 'row', alignItems: 'center', padding: 12, borderTopWidth: 1, borderTopColor: colors.lightGray, gap: 10 },
+  commentInput: { flex: 1, backgroundColor: colors.background, borderRadius: 20, paddingHorizontal: 15, paddingVertical: 8, fontSize: 14 },
+  addCommentButton: { flexDirection: 'row', alignItems: 'center', padding: 12, borderTopWidth: 1, borderTopColor: colors.lightGray },
+  addCommentText: { marginLeft: 8, fontSize: 14, color: colors.primary },
 });
 
 export default SocialWall;

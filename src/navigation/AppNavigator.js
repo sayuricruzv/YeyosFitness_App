@@ -1,21 +1,23 @@
-// src/navigation/AppNavigator.js - VERSIÓN ALTERNATIVA SIMPLIFICADA
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../contexts/AuthContext';
 
-// Import screens
+// Pantallas de autenticación
 import LoginScreen from '../screens/auth/LoginScreen';
 import RegisterScreen from '../screens/auth/RegisterScreen';
 import RegisterAdminScreen from '../screens/auth/RegisterAdminScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
-import TabNavigator from './TabNavigator';
+
+// Navegadores por rol
+import ClientNavigator from './ClientNavigator';   
+import AdminNavigator from './AdminNavigator';
 
 const Stack = createNativeStackNavigator();
 
 const AppNavigator = () => {
-  const { user, loading } = useAuth();
+  const { user, userRole, loading } = useAuth();
 
   if (loading) {
     return (
@@ -34,16 +36,16 @@ const AppNavigator = () => {
         }}
       >
         {!user ? (
-          // Auth Screens
           <>
             <Stack.Screen name="Login" component={LoginScreen} />
             <Stack.Screen name="Register" component={RegisterScreen} />
             <Stack.Screen name="RegisterAdmin" component={RegisterAdminScreen} />
             <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
           </>
+        ) : userRole === 'admin' ? (
+          <Stack.Screen name="Admin" component={AdminNavigator} />
         ) : (
-          // Main App
-          <Stack.Screen name="MainTabs" component={TabNavigator} />
+          <Stack.Screen name="Client" component={ClientNavigator} />  
         )}
       </Stack.Navigator>
     </NavigationContainer>

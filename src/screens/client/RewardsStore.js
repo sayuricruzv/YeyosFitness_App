@@ -13,7 +13,7 @@ import CustomButton from '../../components/CustomButton';
 import { colors } from '../../constants/colors';
 
 const RewardsStore = ({ navigation }) => {
-  const [userCoins, setUserCoins] = useState(150); // Simulando monedas del usuario
+  const [userCoins, setUserCoins] = useState(150); 
   const [rewards, setRewards] = useState([
     {
       id: 1,

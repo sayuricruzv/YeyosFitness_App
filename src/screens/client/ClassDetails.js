@@ -275,7 +275,7 @@ const ClassDetails = ({ route, navigation }) => {
               style={styles.actionButton}
             />
             <Text style={styles.bookedText}>
-              ✅ Tienes un lugar reservado
+              Tienes un lugar reservado
             </Text>
             <Text style={styles.reminderText}>
               Recuerda llegar 10 minutos antes

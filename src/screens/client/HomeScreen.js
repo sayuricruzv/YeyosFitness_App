@@ -1,4 +1,3 @@
-// src/screens/client/HomeScreen.js - VERSIÓN SIMPLE
 import React, { useState } from 'react';
 import {
   View,

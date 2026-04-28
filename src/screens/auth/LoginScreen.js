@@ -1,4 +1,3 @@
-// src/screens/auth/LoginScreen.js - VERSIÓN CORREGIDA
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -23,7 +22,7 @@ import { Animated } from 'react-native';
 
 const { width, height } = Dimensions.get('window');
 
-const LoginScreen = ({ navigation, route }) => { // ✅ Añadir route como prop
+const LoginScreen = ({ navigation, route }) => { // Añadir route como prop
   // Obtener parámetros de navegación con valor por defecto
   const routeEmail = route?.params?.email || '';
   const routeMessage = route?.params?.message || '';
@@ -89,7 +88,7 @@ const LoginScreen = ({ navigation, route }) => { // ✅ Añadir route como prop
       const result = await signIn(formData.email, formData.password);
       
       if (result.success) {
-        console.log('✅ Login exitoso como', result.role);
+        console.log('Login exitoso como', result.user?.role);
       }
     } catch (error) {
       let errorMessage = error.message;
@@ -102,7 +101,7 @@ const LoginScreen = ({ navigation, route }) => { // ✅ Añadir route como prop
         errorMessage = 'Credenciales inválidas';
       }
       
-      Alert.alert('❌ Error de autenticación', errorMessage, [{ text: 'OK' }]);
+      Alert.alert('Error de autenticación', errorMessage, [{ text: 'OK' }]);
     } finally {
       setLoading(false);
     }

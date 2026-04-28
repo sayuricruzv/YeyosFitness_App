@@ -1,4 +1,3 @@
-// src/screens/admin/UserDetailScreen.js - NUEVO ARCHIVO
 import React, { useState, useEffect } from 'react';
 import {
   View,

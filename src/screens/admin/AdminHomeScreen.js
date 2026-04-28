@@ -1,4 +1,3 @@
-// src/screens/admin/AdminHomeScreen.js - NUEVO ARCHIVO
 import React from 'react';
 import {
   View,

@@ -1,4 +1,3 @@
-// src/screens/admin/DashboardAdmin.js - VERSIÓN CORREGIDA
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +14,7 @@ const DashboardAdmin = ({ navigation }) => {
         </View>
 
         <View style={styles.statsContainer}>
-          <Text style={styles.sectionTitle}>📊 Estadísticas del Día</Text>
+          <Text style={styles.sectionTitle}>Estadísticas del Día</Text>
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
               <Ionicons name="people" size={30} color={colors.admin || '#8B5CF6'} />
@@ -41,7 +40,7 @@ const DashboardAdmin = ({ navigation }) => {
         </View>
 
         <View style={styles.quickActions}>
-          <Text style={styles.sectionTitle}>⚡ Acciones Rápidas</Text>
+          <Text style={styles.sectionTitle}>Acciones Rápidas</Text>
           <View style={styles.actionsGrid}>
             {[
               { icon: 'person-add', title: 'Agregar Cliente', screen: 'Clientes' },

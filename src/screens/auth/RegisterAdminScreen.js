@@ -1,4 +1,3 @@
-// src/screens/auth/RegisterAdminScreen.js - VERSIÓN COMPLETA CORREGIDA
 import React, { useState } from 'react';
 import {
   View,
@@ -145,8 +144,8 @@ const RegisterAdminScreen = ({ navigation }) => {
       
       if (result.success) {
         Alert.alert(
-          '¡Registro Exitoso! 🎉',
-          'Tu cuenta de administrador ha sido creada exitosamente.\n\n📧 Por favor revisa tu email para verificar tu cuenta y luego inicia sesión.',
+          '¡Registro Exitoso! ',
+          'Tu cuenta de administrador ha sido creada exitosamente.\n\n Por favor revisa tu email para verificar tu cuenta y luego inicia sesión.',
           [
             {
               text: 'Ir a Iniciar Sesión',
@@ -198,12 +197,7 @@ const RegisterAdminScreen = ({ navigation }) => {
         containerStyle={styles.inputContainer}
       />
 
-      <View style={styles.infoBox}>
-        <Ionicons name="information-circle" size={20} color={colors.primary} />
-        <Text style={styles.infoText}>
-          Códigos válidos: ADMIN2024, GYMOWNER, MANAGER123, YEYOS123
-        </Text>
-      </View>
+    
 
       <CustomButton
         title="Validar código y continuar"

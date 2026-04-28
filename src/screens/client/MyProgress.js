@@ -1,4 +1,3 @@
-// src/screens/client/MyProgress.js
 import React from 'react';
 import {
   View,
@@ -33,7 +32,7 @@ const MyProgress = ({ navigation }) => {
         {/* Contenido */}
         <View style={styles.content}>
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>📊 Estadísticas Generales</Text>
+            <Text style={styles.cardTitle}>Estadísticas Generales</Text>
             <View style={styles.statsGrid}>
               <View style={styles.statItem}>
                 <Text style={styles.statValue}>12</Text>
@@ -55,7 +54,7 @@ const MyProgress = ({ navigation }) => {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>📈 Progreso Mensual</Text>
+            <Text style={styles.cardTitle}>Progreso Mensual</Text>
             <View style={styles.chartPlaceholder}>
               <Text style={styles.placeholderText}>Gráfico de progreso</Text>
               <View style={styles.barChart}>
@@ -73,7 +72,7 @@ const MyProgress = ({ navigation }) => {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>🎯 Metas</Text>
+            <Text style={styles.cardTitle}>Metas</Text>
             {[
               { title: '4 clases por semana', progress: 75, current: 3, total: 4 },
               { title: 'Perder 5kg este mes', progress: 40, current: 2, total: 5 },
@@ -98,7 +97,7 @@ const MyProgress = ({ navigation }) => {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>🏆 Logros</Text>
+            <Text style={styles.cardTitle}>Logros</Text>
             <View style={styles.achievements}>
               {[
                 { icon: '🏃', title: 'Primera Clase', date: '15/01/2024' },
